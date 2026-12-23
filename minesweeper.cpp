@@ -1711,7 +1711,7 @@ static void showRecords(HWND owner, const Record records[3])
 
 // ---------------------------------------------------------------- menu
 
-enum { IDM_NEW = 1, IDM_BEGINNER, IDM_INTERMEDIATE, IDM_EXPERT, IDM_CUSTOM, IDM_MARKS, IDM_EXIT, IDM_ABOUT };
+enum { IDM_NEW = 1, IDM_BEGINNER, IDM_INTERMEDIATE, IDM_EXPERT, IDM_CUSTOM, IDM_MARKS, IDM_RECORDS, IDM_EXIT, IDM_ABOUT };
 
 struct MenuItem
 {
@@ -1905,6 +1905,8 @@ static void openPopupMenu(HWND main, int header)
         g_popupItems.push_back(MenuItem{ L"Custom...", IDM_CUSTOM, g_popupDifficulty == DIFF_CUSTOM });
         g_popupItems.push_back(MenuItem{ L"", 0, false });
         g_popupItems.push_back(MenuItem{ L"Marks (?)", IDM_MARKS, g_popupMarks });
+        g_popupItems.push_back(MenuItem{ L"", 0, false });
+        g_popupItems.push_back(MenuItem{ L"Fastest Times...", IDM_RECORDS, false });
         g_popupItems.push_back(MenuItem{ L"", 0, false });
         g_popupItems.push_back(MenuItem{ L"Exit", IDM_EXIT, false });
     }
@@ -2100,6 +2102,18 @@ static void setDifficulty(HWND hwnd, Difficulty d)
 }
 
 // records handling (WM_USER + 3)
+static void readRecords(Record records[3])
+{
+    HKEY key = regOpen(false);
+    if (!key) key = regOpen(true);
+    for (int i = 0; i < 3; i++)
+    {
+        records[i].name = regGetStr(key, fmt(L"Name%d", i).c_str());
+        records[i].time = regGetInt(key, fmt(L"Time%d", i).c_str(), 999);
+    }
+    RegCloseKey(key);
+}
+
 static void registerRecord(HWND hwnd)
 {
     App& a = g_app;
@@ -2131,14 +2145,10 @@ static void registerRecord(HWND hwnd)
     }
     regSetStr(key, L"Name0", name);
     regSetInt(key, L"Time0", a.board.elapsedSeconds);
+    RegCloseKey(key);
 
     Record records[3];
-    for (int i = 0; i < 3; i++)
-    {
-        records[i].name = regGetStr(key, fmt(L"Name%d", i).c_str());
-        records[i].time = regGetInt(key, fmt(L"Time%d", i).c_str(), 999);
-    }
-    RegCloseKey(key);
+    readRecords(records);
     showRecords(hwnd, records);
 }
 
@@ -2431,6 +2441,13 @@ static LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     saveSettings(a.settings);
                     InvalidateRect(hwnd, NULL, FALSE);
                     break;
+                case IDM_RECORDS:
+                {
+                    Record records[3];
+                    readRecords(records);
+                    showRecords(hwnd, records);
+                    break;
+                }
                 case IDM_EXIT: DestroyWindow(hwnd); break;
                 case IDM_ABOUT:
                     MessageBoxW(hwnd,
